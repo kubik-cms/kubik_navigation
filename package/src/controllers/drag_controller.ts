@@ -2,9 +2,11 @@ import { Controller } from "@hotwired/stimulus"
 import Sortable from 'sortablejs'
 
 
-const csrfToken = document.querySelector("[name='csrf-token']").content
+const csrfMeta = document.querySelector<HTMLMetaElement>("meta[name='csrf-token']")
+const csrfToken = csrfMeta?.content ?? ""
+
 export default class extends Controller {
-  navigationGroupValue: String
+  navigationGroupValue: string
   nodeUpdateUrlValue: string
   sortable: Sortable
   static values = {

@@ -13,7 +13,7 @@ module Kubik
     end
 
     included do
-      if respond_to?(:column_names) && column_names.include?("canonical_navigation_item_id")
+      if table_exists? && column_names.include?("canonical_navigation_item_id")
         belongs_to :canonical_navigation_item,
                    class_name: "Kubik::NavigationItem",
                    optional: true

@@ -1,6 +1,15 @@
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
+  itemTypeValue: string
+  fieldsContainerTarget: HTMLElement
+  advancedSettingsTemplateTarget: HTMLElement
+  headerTemplateTarget: HTMLElement
+  linkTemplateTarget: HTMLElement
+  nodeTemplateTarget: HTMLElement
+  resourceSelectionTemplateTarget: HTMLElement
+  resourceTemplateTarget: HTMLElement
+
   static values = {
     itemType: String
   }
@@ -40,8 +49,10 @@ export default class extends Controller {
     }
   }
 
-  navTemplate(template) {
-    return this[template+'Target'].innerHTML;
+  navTemplate(template: string) {
+    const key = `${template}Target` as keyof this
+    const target = this[key] as HTMLElement
+    return target.innerHTML
   }
 
   itemTypeChange(e) {

@@ -11,7 +11,7 @@ const _buildOptionGroup = function(label) {
   option.setAttribute('label', label);
 }
 
-const _buildOptionElement = function(text, attributes) {
+const _buildOptionElement = function(text: string, attributes: Record<string, string>) {
   const option = document.createElement('option')
   option.innerText = text;
   Object.entries(attributes).forEach( item => {
@@ -20,8 +20,27 @@ const _buildOptionElement = function(text, attributes) {
   return option.outerHTML
 }
 
-const csrfToken = document.querySelector("[name='csrf-token']").content
 export default class extends Controller {
+  resourceTypeValue: string
+  itemActionValue: string
+  paramsValue: Record<string, unknown>
+  listingOptionValue: string
+  listingOptionLabelValue: string
+  selectedResourceValue: { id?: string | number; name?: string; slug?: string }
+  sourceUrlValue: string
+  scopeValue: string
+  showListingOptionsValue: boolean
+  showIndividualOptionsValue: boolean
+  hasScopeSelectionTarget: boolean
+  scopeSelectionTarget: HTMLSelectElement
+  hasResourceCollectionSelectTarget: boolean
+  resourceCollectionSelectTarget: HTMLSelectElement
+  hasNestedChildrenWrapperTarget: boolean
+  nestedChildrenWrapperTarget: HTMLElement
+  nestedChildrenFieldTarget: HTMLElement
+  hasResourceTypeInputTarget: boolean
+  resourceTypeInputTarget: HTMLInputElement
+
   static values = {
     resourceType: String,
     itemAction: String,
@@ -45,7 +64,7 @@ export default class extends Controller {
 
   connect() {
     if(this.hasScopeSelectionTarget) {
-      const existingScope = [...this.scopeSelectionTarget.options].filter(element => element.dataset.resourceType == this.resourceTypeValue).find(element => element.value == this.scopeValue)
+      const existingScope = Array.from(this.scopeSelectionTarget.options).filter(element => element.dataset.resourceType == this.resourceTypeValue).find(element => element.value == this.scopeValue)
       if(existingScope) {
         this.sourceUrlValue = existingScope.dataset.url
         if(this.hasScopeSelectionTarget) {
@@ -54,23 +73,29 @@ export default class extends Controller {
       }
     }
     if(this.paramsValue.id == '__index__') {
-      this.selectedResourceValue = { id: this.paramsValue.id }
+      this.selectedResourceValue = { id: String(this.paramsValue.id) }
     }
     this.listingOptionsUpdate()
   }
 
-  resourceTypeChange(e) {
-    const selectedOption = e.target.options[e.target.selectedIndex]
-    this.resourceTypeValue = selectedOption.dataset.resourceType
-    this.sourceUrlValue = selectedOption.dataset.url
-    this.paramsValue = { scope: e.target.value, action: 'index' }
+  resourceTypeChange(e: Event) {
+    const target = e.target as HTMLSelectElement
+    const selectedOption = target.options[target.selectedIndex]
+    this.resourceTypeValue = selectedOption.dataset.resourceType ?? ""
+    this.sourceUrlValue = selectedOption.dataset.url ?? ""
+    this.paramsValue = { scope: target.value, action: 'index' }
     this.resourceCollectionSelectTarget.disabled = true
     this.resourceCollectionSelectTarget.innerHTML = ''
   }
 
-  resourceChange(e) {
-    const selectedOption = e.target.options[e.target.selectedIndex]
-    this.selectedResourceValue = { name: selectedOption.innerText, id: e.target.value, slug: selectedOption.dataset.slug }
+  resourceChange(e: Event) {
+    const target = e.target as HTMLSelectElement
+    const selectedOption = target.options[target.selectedIndex]
+    this.selectedResourceValue = {
+      name: selectedOption.innerText,
+      id: target.value,
+      slug: selectedOption.dataset.slug,
+    }
   }
 
   resourceTypeValueChanged() {
@@ -99,10 +124,10 @@ export default class extends Controller {
           this.resourceCollectionSelectTarget.insertAdjacentHTML("beforeend", _buildOptionElement(r.title, { value: r.id, 'data-item-slug': r.slug || r.title }))
         })
 
-        if(this.selectedResourceValue == '__index__') {
+        if(this.selectedResourceValue.id == '__index__') {
           this.resourceCollectionSelectTarget.value = '__index__'
         } else if (this.selectedResourceValue.id) {
-          this.resourceCollectionSelectTarget.value = this.selectedResourceValue.id
+          this.resourceCollectionSelectTarget.value = String(this.selectedResourceValue.id)
         } else {
           this.resourceCollectionSelectTarget.value = ''
         }
@@ -118,7 +143,7 @@ export default class extends Controller {
       resourceName = `--- ${this.resourceTypeValue} listing ---`
     } else {
       this.showListingOptionsValue = false
-      resourceName = this.paramsValue.name
+      resourceName = String(this.paramsValue.name ?? "")
     }
     this.dispatch(
       'titleChange',

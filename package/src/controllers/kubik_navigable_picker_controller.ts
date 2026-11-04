@@ -1,6 +1,22 @@
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
+  kindTarget: HTMLSelectElement
+  itemTarget: HTMLSelectElement
+  resourceTypeTarget: HTMLSelectElement
+  resourceTarget: HTMLSelectElement
+  locationTarget: HTMLSelectElement
+  valueTarget: HTMLInputElement
+  hasKindTarget: boolean
+  hasItemTarget: boolean
+  hasResourceTypeTarget: boolean
+  hasResourceTarget: boolean
+  hasLocationTarget: boolean
+  hasValueTarget: boolean
+  resourcesUrlValue: string
+  itemsUrlValue: string
+  locationsUrlValue: string
+
   static targets = ["kind", "item", "resourceType", "resource", "location", "value"]
   static values = {
     resourcesUrl: String,
@@ -44,6 +60,7 @@ export default class extends Controller {
       payload.navigation_item_id = this.hasLocationTarget ? this.locationTarget.value : null
     }
     this.valueTarget.value = JSON.stringify(payload)
+    this.valueTarget.dispatchEvent(new Event("input", { bubbles: true }))
   }
 
   loadItems() {

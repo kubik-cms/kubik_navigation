@@ -1,20 +1,12 @@
+var _a;
 function camelize(value) {
   return value.replace(/(?:[_-])([a-z0-9])/g, (_, char) => char.toUpperCase());
-}
-function namespaceCamelize(value) {
-  return camelize(value.replace(/--/g, "-").replace(/__/g, "_"));
 }
 function capitalize(value) {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 function dasherize(value) {
   return value.replace(/([A-Z])/g, (_, char) => `-${char.toLowerCase()}`);
-}
-function isSomething(object) {
-  return object !== null && object !== void 0;
-}
-function hasProperty(object, property) {
-  return Object.prototype.hasOwnProperty.call(object, property);
 }
 function readInheritableStaticArrayValues(constructor, propertyName) {
   const ancestors = getAncestorsForConstructor(constructor);
@@ -74,17 +66,6 @@ function getOwnStaticObjectPairs(constructor, propertyName) {
     };
   }
 })();
-({
-  controllerAttribute: "data-controller",
-  actionAttribute: "data-action",
-  targetAttribute: "data-target",
-  targetAttributeForScope: (identifier) => `data-${identifier}-target`,
-  outletAttributeForScope: (identifier, outlet) => `data-${identifier}-${outlet}-outlet`,
-  keyMappings: Object.assign(Object.assign({ enter: "Enter", tab: "Tab", esc: "Escape", space: " ", up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight", home: "Home", end: "End", page_up: "PageUp", page_down: "PageDown" }, objectFromEntries("abcdefghijklmnopqrstuvwxyz".split("").map((c) => [c, c]))), objectFromEntries("0123456789".split("").map((n) => [n, n])))
-});
-function objectFromEntries(array) {
-  return array.reduce((memo, [k, v]) => Object.assign(Object.assign({}, memo), { [k]: v }), {});
-}
 function ClassPropertiesBlessing(constructor) {
   const classes = readInheritableStaticArrayValues(constructor, "classes");
   return classes.reduce((properties, classDefinition) => {
@@ -112,77 +93,6 @@ function propertiesForClassDefinition(key) {
     [`has${capitalize(key)}Class`]: {
       get() {
         return this.classes.has(key);
-      }
-    }
-  };
-}
-function OutletPropertiesBlessing(constructor) {
-  const outlets = readInheritableStaticArrayValues(constructor, "outlets");
-  return outlets.reduce((properties, outletDefinition) => {
-    return Object.assign(properties, propertiesForOutletDefinition(outletDefinition));
-  }, {});
-}
-function getOutletController(controller, element, identifier) {
-  return controller.application.getControllerForElementAndIdentifier(element, identifier);
-}
-function getControllerAndEnsureConnectedScope(controller, element, outletName) {
-  let outletController = getOutletController(controller, element, outletName);
-  if (outletController)
-    return outletController;
-  controller.application.router.proposeToConnectScopeForElementAndIdentifier(element, outletName);
-  outletController = getOutletController(controller, element, outletName);
-  if (outletController)
-    return outletController;
-}
-function propertiesForOutletDefinition(name) {
-  const camelizedName = namespaceCamelize(name);
-  return {
-    [`${camelizedName}Outlet`]: {
-      get() {
-        const outletElement = this.outlets.find(name);
-        const selector = this.outlets.getSelectorForOutletName(name);
-        if (outletElement) {
-          const outletController = getControllerAndEnsureConnectedScope(this, outletElement, name);
-          if (outletController)
-            return outletController;
-          throw new Error(`The provided outlet element is missing an outlet controller "${name}" instance for host controller "${this.identifier}"`);
-        }
-        throw new Error(`Missing outlet element "${name}" for host controller "${this.identifier}". Stimulus couldn't find a matching outlet element using selector "${selector}".`);
-      }
-    },
-    [`${camelizedName}Outlets`]: {
-      get() {
-        const outlets = this.outlets.findAll(name);
-        if (outlets.length > 0) {
-          return outlets.map((outletElement) => {
-            const outletController = getControllerAndEnsureConnectedScope(this, outletElement, name);
-            if (outletController)
-              return outletController;
-            console.warn(`The provided outlet element is missing an outlet controller "${name}" instance for host controller "${this.identifier}"`, outletElement);
-          }).filter((controller) => controller);
-        }
-        return [];
-      }
-    },
-    [`${camelizedName}OutletElement`]: {
-      get() {
-        const outletElement = this.outlets.find(name);
-        const selector = this.outlets.getSelectorForOutletName(name);
-        if (outletElement) {
-          return outletElement;
-        } else {
-          throw new Error(`Missing outlet element "${name}" for host controller "${this.identifier}". Stimulus couldn't find a matching outlet element using selector "${selector}".`);
-        }
-      }
-    },
-    [`${camelizedName}OutletElements`]: {
-      get() {
-        return this.outlets.findAll(name);
-      }
-    },
-    [`has${capitalize(camelizedName)}Outlet`]: {
-      get() {
-        return this.outlets.has(name);
       }
     }
   };
@@ -223,7 +133,7 @@ function ValuePropertiesBlessing(constructor) {
     valueDescriptorMap: {
       get() {
         return valueDefinitionPairs.reduce((result, valueDefinitionPair) => {
-          const valueDescriptor = parseValueDefinitionPair(valueDefinitionPair, this.identifier);
+          const valueDescriptor = parseValueDefinitionPair(valueDefinitionPair);
           const attributeName = this.data.getAttributeNameForKey(valueDescriptor.key);
           return Object.assign(result, { [attributeName]: valueDescriptor });
         }, {});
@@ -234,8 +144,8 @@ function ValuePropertiesBlessing(constructor) {
     return Object.assign(properties, propertiesForValueDefinitionPair(valueDefinitionPair));
   }, propertyDescriptorMap);
 }
-function propertiesForValueDefinitionPair(valueDefinitionPair, controller) {
-  const definition = parseValueDefinitionPair(valueDefinitionPair, controller);
+function propertiesForValueDefinitionPair(valueDefinitionPair) {
+  const definition = parseValueDefinitionPair(valueDefinitionPair);
   const { key, name, reader: read, writer: write } = definition;
   return {
     [name]: {
@@ -262,12 +172,8 @@ function propertiesForValueDefinitionPair(valueDefinitionPair, controller) {
     }
   };
 }
-function parseValueDefinitionPair([token, typeDefinition], controller) {
-  return valueDescriptorForTokenAndTypeDefinition({
-    controller,
-    token,
-    typeDefinition
-  });
+function parseValueDefinitionPair([token, typeDefinition]) {
+  return valueDescriptorForTokenAndTypeDefinition(token, typeDefinition);
 }
 function parseValueTypeConstant(constant) {
   switch (constant) {
@@ -297,59 +203,37 @@ function parseValueTypeDefault(defaultValue) {
   if (Object.prototype.toString.call(defaultValue) === "[object Object]")
     return "object";
 }
-function parseValueTypeObject(payload) {
-  const { controller, token, typeObject } = payload;
-  const hasType = isSomething(typeObject.type);
-  const hasDefault = isSomething(typeObject.default);
-  const fullObject = hasType && hasDefault;
-  const onlyType = hasType && !hasDefault;
-  const onlyDefault = !hasType && hasDefault;
+function parseValueTypeObject(typeObject) {
   const typeFromObject = parseValueTypeConstant(typeObject.type);
-  const typeFromDefaultValue = parseValueTypeDefault(payload.typeObject.default);
-  if (onlyType)
+  if (typeFromObject) {
+    const defaultValueType = parseValueTypeDefault(typeObject.default);
+    if (typeFromObject !== defaultValueType) {
+      throw new Error(`Type "${typeFromObject}" must match the type of the default value. Given default value: "${typeObject.default}" as "${defaultValueType}"`);
+    }
     return typeFromObject;
-  if (onlyDefault)
-    return typeFromDefaultValue;
-  if (typeFromObject !== typeFromDefaultValue) {
-    const propertyPath = controller ? `${controller}.${token}` : token;
-    throw new Error(`The specified default value for the Stimulus Value "${propertyPath}" must match the defined type "${typeFromObject}". The provided default value of "${typeObject.default}" is of type "${typeFromDefaultValue}".`);
   }
-  if (fullObject)
-    return typeFromObject;
 }
-function parseValueTypeDefinition(payload) {
-  const { controller, token, typeDefinition } = payload;
-  const typeObject = { controller, token, typeObject: typeDefinition };
-  const typeFromObject = parseValueTypeObject(typeObject);
+function parseValueTypeDefinition(typeDefinition) {
+  const typeFromObject = parseValueTypeObject(typeDefinition);
   const typeFromDefaultValue = parseValueTypeDefault(typeDefinition);
   const typeFromConstant = parseValueTypeConstant(typeDefinition);
   const type = typeFromObject || typeFromDefaultValue || typeFromConstant;
   if (type)
     return type;
-  const propertyPath = controller ? `${controller}.${typeDefinition}` : token;
-  throw new Error(`Unknown value type "${propertyPath}" for "${token}" value`);
+  throw new Error(`Unknown value type "${typeDefinition}"`);
 }
 function defaultValueForDefinition(typeDefinition) {
   const constant = parseValueTypeConstant(typeDefinition);
   if (constant)
     return defaultValuesByType[constant];
-  const hasDefault = hasProperty(typeDefinition, "default");
-  const hasType = hasProperty(typeDefinition, "type");
-  const typeObject = typeDefinition;
-  if (hasDefault)
-    return typeObject.default;
-  if (hasType) {
-    const { type } = typeObject;
-    const constantFromType = parseValueTypeConstant(type);
-    if (constantFromType)
-      return defaultValuesByType[constantFromType];
-  }
+  const defaultValue = typeDefinition.default;
+  if (defaultValue !== void 0)
+    return defaultValue;
   return typeDefinition;
 }
-function valueDescriptorForTokenAndTypeDefinition(payload) {
-  const { token, typeDefinition } = payload;
+function valueDescriptorForTokenAndTypeDefinition(token, typeDefinition) {
   const key = `${dasherize(token)}-value`;
-  const type = parseValueTypeDefinition(payload);
+  const type = parseValueTypeDefinition(typeDefinition);
   return {
     type,
     key,
@@ -379,20 +263,20 @@ const readers = {
   array(value) {
     const array = JSON.parse(value);
     if (!Array.isArray(array)) {
-      throw new TypeError(`expected value of type "array" but instead got value "${value}" of type "${parseValueTypeDefault(array)}"`);
+      throw new TypeError("Expected array");
     }
     return array;
   },
   boolean(value) {
-    return !(value == "0" || String(value).toLowerCase() == "false");
+    return !(value == "0" || value == "false");
   },
   number(value) {
-    return Number(value.replace(/_/g, ""));
+    return Number(value);
   },
   object(value) {
     const object = JSON.parse(value);
     if (object === null || typeof object != "object" || Array.isArray(object)) {
-      throw new TypeError(`expected value of type "object" but instead got value "${value}" of type "${parseValueTypeDefault(object)}"`);
+      throw new TypeError("Expected object");
     }
     return object;
   },
@@ -418,9 +302,6 @@ class Controller {
   static get shouldLoad() {
     return true;
   }
-  static afterLoad(_identifier, _application) {
-    return;
-  }
   get application() {
     return this.context.application;
   }
@@ -435,9 +316,6 @@ class Controller {
   }
   get targets() {
     return this.scope.targets;
-  }
-  get outlets() {
-    return this.scope.outlets;
   }
   get classes() {
     return this.scope.classes;
@@ -458,14 +336,8 @@ class Controller {
     return event;
   }
 }
-Controller.blessings = [
-  ClassPropertiesBlessing,
-  TargetPropertiesBlessing,
-  ValuePropertiesBlessing,
-  OutletPropertiesBlessing
-];
+Controller.blessings = [ClassPropertiesBlessing, TargetPropertiesBlessing, ValuePropertiesBlessing];
 Controller.targets = [];
-Controller.outlets = [];
 Controller.values = {};
 class navigation_selector_controller_default extends Controller {
   connect() {
@@ -492,7 +364,9 @@ class navigation_selector_controller_default extends Controller {
     }
   }
   navTemplate(template) {
-    return this[template + "Target"].innerHTML;
+    const key = `${template}Target`;
+    const target = this[key];
+    return target.innerHTML;
   }
   itemTypeChange(e) {
     this.itemTypeValue = e.target.value;
@@ -2666,7 +2540,8 @@ _extends(Remove, {
 });
 Sortable.mount(new AutoScrollPlugin());
 Sortable.mount(Remove, Revert);
-const csrfToken = document.querySelector("[name='csrf-token']").content;
+const csrfMeta = document.querySelector("meta[name='csrf-token']");
+const csrfToken = (_a = csrfMeta == null ? void 0 : csrfMeta.content) != null ? _a : "";
 class drag_controller_default extends Controller {
   connect() {
     this.sortable = Sortable.create(this.element, {
@@ -2712,11 +2587,10 @@ const _buildOptionElement = function(text, attributes) {
   });
   return option2.outerHTML;
 };
-document.querySelector("[name='csrf-token']").content;
 class resource_setup_controller_default extends Controller {
   connect() {
     if (this.hasScopeSelectionTarget) {
-      const existingScope = [...this.scopeSelectionTarget.options].filter((element) => element.dataset.resourceType == this.resourceTypeValue).find((element) => element.value == this.scopeValue);
+      const existingScope = Array.from(this.scopeSelectionTarget.options).filter((element) => element.dataset.resourceType == this.resourceTypeValue).find((element) => element.value == this.scopeValue);
       if (existingScope) {
         this.sourceUrlValue = existingScope.dataset.url;
         if (this.hasScopeSelectionTarget) {
@@ -2725,21 +2599,28 @@ class resource_setup_controller_default extends Controller {
       }
     }
     if (this.paramsValue.id == "__index__") {
-      this.selectedResourceValue = { id: this.paramsValue.id };
+      this.selectedResourceValue = { id: String(this.paramsValue.id) };
     }
     this.listingOptionsUpdate();
   }
   resourceTypeChange(e) {
-    const selectedOption = e.target.options[e.target.selectedIndex];
-    this.resourceTypeValue = selectedOption.dataset.resourceType;
-    this.sourceUrlValue = selectedOption.dataset.url;
-    this.paramsValue = { scope: e.target.value, action: "index" };
+    var _a2, _b;
+    const target = e.target;
+    const selectedOption = target.options[target.selectedIndex];
+    this.resourceTypeValue = (_a2 = selectedOption.dataset.resourceType) != null ? _a2 : "";
+    this.sourceUrlValue = (_b = selectedOption.dataset.url) != null ? _b : "";
+    this.paramsValue = { scope: target.value, action: "index" };
     this.resourceCollectionSelectTarget.disabled = true;
     this.resourceCollectionSelectTarget.innerHTML = "";
   }
   resourceChange(e) {
-    const selectedOption = e.target.options[e.target.selectedIndex];
-    this.selectedResourceValue = { name: selectedOption.innerText, id: e.target.value, slug: selectedOption.dataset.slug };
+    const target = e.target;
+    const selectedOption = target.options[target.selectedIndex];
+    this.selectedResourceValue = {
+      name: selectedOption.innerText,
+      id: target.value,
+      slug: selectedOption.dataset.slug
+    };
   }
   resourceTypeValueChanged() {
     if (this.hasResourceTypeInputTarget) {
@@ -2761,12 +2642,12 @@ class resource_setup_controller_default extends Controller {
         this.resourceCollectionSelectTarget.insertAdjacentHTML("beforeend", _buildOptionElement(this.listingOptionLabelValue, { value: this.listingOptionValue }));
         _buildOptionGroup("List");
         result.forEach((r) => {
-          this.resourceCollectionSelectTarget.insertAdjacentHTML("beforeend", _buildOptionElement(r.title, { value: r.id, "data-item-slug": r.title }));
+          this.resourceCollectionSelectTarget.insertAdjacentHTML("beforeend", _buildOptionElement(r.title, { value: r.id, "data-item-slug": r.slug || r.title }));
         });
-        if (this.selectedResourceValue == "__index__") {
+        if (this.selectedResourceValue.id == "__index__") {
           this.resourceCollectionSelectTarget.value = "__index__";
         } else if (this.selectedResourceValue.id) {
-          this.resourceCollectionSelectTarget.value = this.selectedResourceValue.id;
+          this.resourceCollectionSelectTarget.value = String(this.selectedResourceValue.id);
         } else {
           this.resourceCollectionSelectTarget.value = "";
         }
@@ -2775,13 +2656,14 @@ class resource_setup_controller_default extends Controller {
     }
   }
   selectedResourceValueChanged() {
+    var _a2;
     let resourceName = "";
     if (this.selectedResourceValue.id == "__index__") {
       this.showListingOptionsValue = true;
       resourceName = `--- ${this.resourceTypeValue} listing ---`;
     } else {
       this.showListingOptionsValue = false;
-      resourceName = this.paramsValue.name;
+      resourceName = String((_a2 = this.paramsValue.name) != null ? _a2 : "");
     }
     this.dispatch(
       "titleChange",
@@ -2848,4 +2730,98 @@ item_setup_controller_default.targets = [
   "text",
   "slug"
 ];
-export { drag_controller_default as DragController, item_setup_controller_default as ItemSetupController, navigation_selector_controller_default as NavigationSelectorController, resource_setup_controller_default as ResourceSetupController };
+class kubik_navigable_picker_controller_default extends Controller {
+  connect() {
+    this.loadItems();
+    this.syncHidden();
+    this.kindChange();
+  }
+  kindChange() {
+    const kind = this.hasKindTarget ? this.kindTarget.value : "item";
+    if (this.hasItemTarget)
+      this.itemTarget.closest("select").style.display = kind === "item" ? "" : "none";
+    if (this.hasResourceTypeTarget)
+      this.resourceTypeTarget.style.display = kind === "resource" ? "" : "none";
+    if (this.hasResourceTarget)
+      this.resourceTarget.style.display = kind === "resource" ? "" : "none";
+    if (this.hasLocationTarget)
+      this.locationTarget.style.display = kind === "resource" ? "" : "none";
+    this.syncHidden();
+  }
+  resourceTypeChange() {
+    this.loadResources();
+  }
+  resourceChange() {
+    this.loadLocations();
+    this.syncHidden();
+  }
+  syncHidden() {
+    if (!this.hasValueTarget)
+      return;
+    const kind = this.hasKindTarget ? this.kindTarget.value : "item";
+    const payload = { kind };
+    if (kind === "item") {
+      payload.navigation_item_id = this.hasItemTarget ? this.itemTarget.value : null;
+    } else {
+      payload.resource_type = this.hasResourceTypeTarget ? this.resourceTypeTarget.value : null;
+      payload.resource_id = this.hasResourceTarget ? this.resourceTarget.value : null;
+      payload.navigation_item_id = this.hasLocationTarget ? this.locationTarget.value : null;
+    }
+    this.valueTarget.value = JSON.stringify(payload);
+    this.valueTarget.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  loadItems() {
+    if (!this.itemsUrlValue || !this.hasItemTarget)
+      return;
+    fetch(this.itemsUrlValue, { headers: { Accept: "application/json" } }).then((res) => res.json()).then((items) => {
+      this.itemTarget.innerHTML = '<option value=""></option>';
+      items.forEach((item) => {
+        const option2 = document.createElement("option");
+        option2.value = String(item.id);
+        option2.textContent = `${item.tree}: ${item.title} (${item.uri})`;
+        this.itemTarget.appendChild(option2);
+      });
+    });
+  }
+  loadResources() {
+    if (!this.hasResourceTypeTarget || !this.resourcesUrlValue)
+      return;
+    const type = this.resourceTypeTarget.value;
+    const url = `${this.resourcesUrlValue}?resource_type=${encodeURIComponent(type)}&kubik_navigable_scope=published`;
+    fetch(url, { headers: { Accept: "application/json" } }).then((res) => res.json()).then((rows) => {
+      this.resourceTarget.innerHTML = '<option value=""></option>';
+      rows.forEach((row) => {
+        const option2 = document.createElement("option");
+        option2.value = String(row.id);
+        option2.textContent = row.title;
+        this.resourceTarget.appendChild(option2);
+      });
+    });
+  }
+  loadLocations() {
+    if (!this.hasLocationTarget || !this.hasResourceTarget)
+      return;
+    const type = this.resourceTypeTarget.value;
+    const id = this.resourceTarget.value;
+    const url = `${this.locationsUrlValue}?resource_type=${encodeURIComponent(type)}&resource_id=${encodeURIComponent(id)}`;
+    fetch(url, { headers: { Accept: "application/json" } }).then((res) => res.json()).then((rows) => {
+      this.locationTarget.innerHTML = '<option value="">Canonical</option>';
+      rows.forEach((row) => {
+        const option2 = document.createElement("option");
+        option2.value = String(row.id);
+        option2.textContent = `${row.tree}: ${row.title} (${row.uri})${row.canonical ? " \u2014 canonical" : ""}`;
+        this.locationTarget.appendChild(option2);
+      });
+      if (rows.length === 1)
+        this.locationTarget.value = String(rows[0].id);
+      this.syncHidden();
+    });
+  }
+}
+kubik_navigable_picker_controller_default.targets = ["kind", "item", "resourceType", "resource", "location", "value"];
+kubik_navigable_picker_controller_default.values = {
+  resourcesUrl: String,
+  itemsUrl: String,
+  locationsUrl: String
+};
+export { drag_controller_default as DragController, item_setup_controller_default as ItemSetupController, kubik_navigable_picker_controller_default as KubikNavigablePickerController, navigation_selector_controller_default as NavigationSelectorController, resource_setup_controller_default as ResourceSetupController };

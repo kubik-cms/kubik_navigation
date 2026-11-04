@@ -41,7 +41,16 @@ module Kubik
 
     if defined?(Kubik::Uploadable)
       include Kubik::Uploadable
-      has_one_kubik_upload(self, :navigation_image)
+
+      # Must match KubikContentImporter upload_reflection_mapper (not navigation_item_* from param_key).
+      NAVIGATION_IMAGE_UPLOAD_TYPE = "kubik_navigation_item_navigation_image"
+
+      has_one :navigation_image,
+              -> { where(uploadable_type: NAVIGATION_IMAGE_UPLOAD_TYPE) },
+              foreign_key: "uploadable_id",
+              class_name: "Kubik::Upload",
+              dependent: :destroy
+      accepts_nested_attributes_for :navigation_image, allow_destroy: true
     end
 
     scope :routable, -> { where(item_type: ROUTABLE_TYPES) }

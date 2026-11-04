@@ -1,5 +1,18 @@
 ## [Unreleased]
 
+## [0.1.8] - 2026-11-04
+
+### Changed
+
+- `Kubik::NavigationItem` listing/routable attribute handling and URI validation for admin pickers.
+- `Kubik::Navigable` scope API aligned with WYSIWYG navigable link fields.
+- Navigable picker Stimulus: registers cleanly alongside `@kubik-cms/wysiwyg` host wiring.
+- TypeScript: explicit Stimulus target/value typings so `npm run build` (`tsc --noEmit`) passes.
+
+### Package
+
+- `@kubik-cms/navigation` **0.1.8** — rebuild `package/` after pull.
+
 ## [0.1.7] - 2026-10-13
 
 ### Added
