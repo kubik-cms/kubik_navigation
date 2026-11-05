@@ -29,11 +29,23 @@ root to: "pages#show", slug: "homepage"
 ```ruby
 class Page < ApplicationRecord
   include Kubik::Navigable
-  kubik_navigable scopes: %i[published]
+  kubik_navigable scopes: %i[published], search_attributes: %i[title slug]
 end
 ```
 
-Canonical URL for a record is the nav item with `params['canonical']`, else the first matching resource item. Optional later: a `canonical_navigation_item_id` FK on the model (see upgrade docs below).
+Models that call `kubik_navigable` appear automatically in admin link search. Optional `search_attributes` (default `[:title]`) control case-insensitive lookahead matching.
+
+### Admin link search API
+
+`GET /admin/kubik_navigation_items/search_navigable.json?q=&filter=all&recent=1&kubik_navigable_scope=published`
+
+- `filter`: `all`, `navigation`, or a navigable model class name (e.g. `Page`)
+- `recent=1` with blank `q`: up to 5 recent rows per category (focus dropdown)
+- With `q`: case-insensitive match across configured attributes and navigation titles/URIs
+
+### Admin pickers / WYSIWYG
+
+Link fields use **Manual** (raw URL) vs **System** (unified typeahead). Stored JSON still uses `kind: url|item|resource` for public resolution via `rewrite_kubik_navigable_links`.
 
 ### Listing controllers
 

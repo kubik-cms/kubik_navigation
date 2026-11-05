@@ -48,6 +48,7 @@ module Kubik
           class_name: name,
           controller: name.tableize,
           resource_title: name.titleize,
+          search_attributes: [:title],
           scopes: [
             Kubik::Navigable::NavigableOptions.new(
               default_scope_name.to_s,

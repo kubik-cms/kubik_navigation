@@ -1,5 +1,26 @@
 ## [Unreleased]
 
+### Added
+
+- `Kubik::NavigableSearch` for grouped navigable picker search (resources + navigation items, recent mode).
+- Navigable link value objects: `Kubik::Navigable::LinkReference`, `HrefSanitizer`, `LinkAttributeOptions`.
+- Admin navigable link editor partial (`app/views/kubik/shared/_navigable_link_editor.html.erb`) and `Kubik::NavigableLinkEditorHelper`.
+- Stimulus `kubik-navigable-link` controller for inline link editing alongside the existing picker.
+- Tests for href sanitization, link references, and navigable search.
+
+### Changed
+
+- `Kubik::Navigable`, `KubikNavigableInput`, Active Admin navigations, and navigable link helpers for the unified editor UX.
+- Navigable picker TypeScript controller and package dist rebuild.
+
+### Package
+
+- Bump `@kubik-cms/navigation` patch version, `npm run build` in `package/`, then `bin/kubik-gems sync --link-js` in host apps.
+
+### Ruby gem
+
+- Bump `kubik_navigation` gemspec patch (currently **0.1.8**); host apps: `bundle update kubik_navigation`.
+
 ## [0.1.8] - 2026-11-04
 
 ### Changed

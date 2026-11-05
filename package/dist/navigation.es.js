@@ -2730,98 +2730,398 @@ item_setup_controller_default.targets = [
   "text",
   "slug"
 ];
-class kubik_navigable_picker_controller_default extends Controller {
+class kubik_navigable_link_controller_default extends Controller {
+  constructor() {
+    super(...arguments);
+    this.searchTimer = null;
+    this.activeIndex = -1;
+    this.flatResults = [];
+    this.selectedRef = null;
+    this.systemUrlSnapshot = "";
+    this.urlEditing = false;
+  }
   connect() {
-    this.loadItems();
-    this.syncHidden();
-    this.kindChange();
+    this.hydrateFromValue();
+    this.modeChange();
+    if (this.hasValue && this.currentValue && !this.editingValue) {
+      this.showSummary();
+    } else {
+      this.showEditor();
+    }
   }
-  kindChange() {
-    const kind = this.hasKindTarget ? this.kindTarget.value : "item";
-    if (this.hasItemTarget)
-      this.itemTarget.closest("select").style.display = kind === "item" ? "" : "none";
-    if (this.hasResourceTypeTarget)
-      this.resourceTypeTarget.style.display = kind === "resource" ? "" : "none";
-    if (this.hasResourceTarget)
-      this.resourceTarget.style.display = kind === "resource" ? "" : "none";
-    if (this.hasLocationTarget)
-      this.locationTarget.style.display = kind === "resource" ? "" : "none";
+  hydrateFromValue() {
+    const cur = this.currentValue;
+    if (!cur)
+      return;
+    if (cur.kind === "url" || !cur.kind && cur.href) {
+      if (this.hasModeTarget)
+        this.modeTarget.value = "manual";
+      const href = String(cur.href || "");
+      if (this.hasHrefManualTarget)
+        this.hrefManualTarget.value = href;
+    } else {
+      if (this.hasModeTarget)
+        this.modeTarget.value = "system";
+      this.selectedRef = { ...cur };
+      delete this.selectedRef.text;
+      delete this.selectedRef.target;
+      delete this.selectedRef.rel;
+      delete this.selectedRef.resolved_href;
+      delete this.selectedRef.resolved_at;
+      const href = String(cur.resolved_href || "");
+      if (this.hasHrefSystemTarget && href)
+        this.hrefSystemTarget.value = href;
+    }
+  }
+  modeChange() {
+    const manual = this.isManualMode();
+    this.resetUrlEditUi();
+    this.element.querySelectorAll(".kubik-navigable-link__system-control").forEach((el) => {
+      el.classList.toggle("kubik-navigable-link__system-control--hidden", manual);
+    });
+    if (this.hasManualUrlTarget) {
+      this.manualUrlTarget.classList.toggle("kubik-navigable-link__manual-url--hidden", !manual);
+    }
+    if (this.hasSystemUrlRowTarget) {
+      this.systemUrlRowTarget.classList.toggle("kubik-navigable-link__system-url-row--hidden", manual);
+    }
+    if (this.hasQueryTarget) {
+      this.queryTarget.disabled = manual;
+    }
+    if (this.hasFilterTarget) {
+      this.filterTarget.disabled = manual;
+    }
+    if (this.hasHrefManualTarget) {
+      this.hrefManualTarget.disabled = !manual;
+      this.hrefManualTarget.readOnly = !manual;
+    }
+    if (this.hasHrefSystemTarget && !this.urlEditing) {
+      this.hrefSystemTarget.readOnly = true;
+      this.hrefSystemTarget.setAttribute("readonly", "readonly");
+      this.hrefSystemTarget.tabIndex = -1;
+    }
     this.syncHidden();
   }
-  resourceTypeChange() {
-    this.loadResources();
+  filterChange() {
+    var _a2;
+    this.fetchResults(((_a2 = this.queryTarget) == null ? void 0 : _a2.value) || "");
   }
-  resourceChange() {
-    this.loadLocations();
+  queryFocus() {
+    var _a2;
+    this.fetchResults(((_a2 = this.queryTarget) == null ? void 0 : _a2.value) || "", { recent: true });
+    this.openResultsPanel();
+  }
+  queryInput() {
+    if (this.searchTimer)
+      window.clearTimeout(this.searchTimer);
+    this.searchTimer = window.setTimeout(() => {
+      this.fetchResults(this.queryTarget.value);
+    }, 250);
+  }
+  queryKeydown(event) {
+    if (!this.resultsPanelTarget || this.resultsPanelTarget.hidden)
+      return;
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      this.activeIndex = Math.min(this.activeIndex + 1, this.flatResults.length - 1);
+      this.highlightActive();
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      this.activeIndex = Math.max(this.activeIndex - 1, 0);
+      this.highlightActive();
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      if (this.activeIndex >= 0 && this.flatResults[this.activeIndex]) {
+        this.selectResult(this.flatResults[this.activeIndex]);
+      }
+    } else if (event.key === "Escape") {
+      this.closeResultsPanel();
+    }
+  }
+  resultClick(event) {
+    const button = event.target.closest("[data-result-id]");
+    if (!button)
+      return;
+    const id = button.getAttribute("data-result-id");
+    const result = this.flatResults.find((r) => r.id === id);
+    if (result)
+      this.selectResult(result);
+  }
+  selectResult(result) {
+    this.selectedLabelValue = result.label;
+    if (this.hasQueryTarget) {
+      this.queryTarget.value = result.label;
+    }
+    if (this.hasHrefSystemTarget && result.href) {
+      this.hrefSystemTarget.value = result.href;
+    }
+    this.selectedRef = result.ref;
+    this.closeResultsPanel();
     this.syncHidden();
+    this.commitEditor();
+  }
+  startUrlEdit() {
+    if (!this.hasHrefSystemTarget || this.isManualMode())
+      return;
+    this.systemUrlSnapshot = this.hrefSystemTarget.value;
+    this.urlEditing = true;
+    this.hrefSystemTarget.readOnly = false;
+    this.hrefSystemTarget.removeAttribute("readonly");
+    this.hrefSystemTarget.tabIndex = 0;
+    this.hrefSystemTarget.classList.remove("kubik-navigable-link__href--locked");
+    this.hrefSystemTarget.focus();
+    this.setUrlActionVisibility({ edit: false, cancel: true, approve: true });
+  }
+  cancelUrlEdit() {
+    if (!this.hasHrefSystemTarget)
+      return;
+    this.hrefSystemTarget.value = this.systemUrlSnapshot;
+    this.resetUrlEditUi();
+  }
+  approveUrlEdit() {
+    if (!this.hasHrefSystemTarget)
+      return;
+    const href = this.hrefSystemTarget.value.trim();
+    if (this.hasHrefManualTarget)
+      this.hrefManualTarget.value = href;
+    if (this.hasModeTarget)
+      this.modeTarget.value = "manual";
+    this.selectedRef = null;
+    this.resetUrlEditUi();
+    this.modeChange();
+    this.syncHidden();
+    this.commitEditor();
+  }
+  resetUrlEditUi() {
+    this.urlEditing = false;
+    if (this.hasHrefSystemTarget) {
+      this.hrefSystemTarget.readOnly = true;
+      this.hrefSystemTarget.setAttribute("readonly", "readonly");
+      this.hrefSystemTarget.tabIndex = -1;
+      this.hrefSystemTarget.classList.add("kubik-navigable-link__href--locked");
+    }
+    this.setUrlActionVisibility({ edit: !this.isManualMode(), cancel: false, approve: false });
+  }
+  setUrlActionVisibility({ edit, cancel, approve }) {
+    if (this.hasUrlEditTarget)
+      this.urlEditTarget.hidden = !edit;
+    if (this.hasUrlCancelTarget)
+      this.urlCancelTarget.hidden = !cancel;
+    if (this.hasUrlApproveTarget)
+      this.urlApproveTarget.hidden = !approve;
+  }
+  hrefInput() {
+    if (this.isManualMode()) {
+      this.syncHidden();
+    }
+  }
+  manualHrefBlur() {
+    if (!this.isManualMode())
+      return;
+    this.syncHidden();
+  }
+  editLink() {
+    var _a2;
+    this.editingValue = true;
+    this.showEditor();
+    if (!this.isManualMode() && ((_a2 = this.queryTarget) == null ? void 0 : _a2.value) === "") {
+      this.fetchResults("", { recent: true });
+    }
+  }
+  commitEditor() {
+    this.syncHidden();
+    this.editingValue = false;
+    this.showSummary();
   }
   syncHidden() {
     if (!this.hasValueTarget)
       return;
-    const kind = this.hasKindTarget ? this.kindTarget.value : "item";
-    const payload = { kind };
-    if (kind === "item") {
-      payload.navigation_item_id = this.hasItemTarget ? this.itemTarget.value : null;
+    const payload = {};
+    if (this.isManualMode()) {
+      payload.kind = "url";
+      payload.href = this.hasHrefManualTarget ? this.hrefManualTarget.value.trim() : null;
+    } else if (this.selectedRef) {
+      Object.assign(payload, this.selectedRef);
     } else {
-      payload.resource_type = this.hasResourceTypeTarget ? this.resourceTypeTarget.value : null;
-      payload.resource_id = this.hasResourceTarget ? this.resourceTarget.value : null;
-      payload.navigation_item_id = this.hasLocationTarget ? this.locationTarget.value : null;
+      const existing2 = this.currentValue;
+      if (existing2)
+        Object.assign(payload, existing2);
+    }
+    if (this.hasTextTarget && this.textTarget.value.trim() !== "") {
+      payload.text = this.textTarget.value.trim();
+    }
+    if (this.hasLinkTargetTarget && this.linkTargetTarget.value.trim() !== "") {
+      payload.target = this.linkTargetTarget.value.trim();
+    }
+    if (this.hasLinkRelTarget && this.linkRelTarget.value.trim() !== "") {
+      payload.rel = this.linkRelTarget.value.trim();
+    }
+    const href = this.activeHrefValue();
+    if (href && payload.kind !== "url") {
+      payload.resolved_href = href;
+      payload.resolved_at = new Date().toISOString();
+    }
+    const existing = this.currentValue;
+    if ((existing == null ? void 0 : existing.resolved_href) && !payload.resolved_href && payload.kind !== "url") {
+      payload.resolved_href = existing.resolved_href;
+    }
+    if ((existing == null ? void 0 : existing.resolved_at) && !payload.resolved_at && payload.kind !== "url") {
+      payload.resolved_at = existing.resolved_at;
     }
     this.valueTarget.value = JSON.stringify(payload);
     this.valueTarget.dispatchEvent(new Event("input", { bubbles: true }));
   }
-  loadItems() {
-    if (!this.itemsUrlValue || !this.hasItemTarget)
+  activeHrefValue() {
+    if (this.isManualMode()) {
+      return this.hasHrefManualTarget ? this.hrefManualTarget.value.trim() : "";
+    }
+    return this.hasHrefSystemTarget ? this.hrefSystemTarget.value.trim() : "";
+  }
+  fetchResults(query, { recent = false } = {}) {
+    if (!this.searchUrlValue || this.isManualMode())
       return;
-    fetch(this.itemsUrlValue, { headers: { Accept: "application/json" } }).then((res) => res.json()).then((items) => {
-      this.itemTarget.innerHTML = '<option value=""></option>';
-      items.forEach((item) => {
-        const option2 = document.createElement("option");
-        option2.value = String(item.id);
-        option2.textContent = `${item.tree}: ${item.title} (${item.uri})`;
-        this.itemTarget.appendChild(option2);
-      });
+    const filter = this.hasFilterTarget ? this.filterTarget.value : "all";
+    const params = new URLSearchParams();
+    params.set("filter", filter);
+    params.set("kubik_navigable_scope", "published");
+    if (recent && !query.trim()) {
+      params.set("recent", "1");
+    } else {
+      params.set("q", query.trim());
+    }
+    fetch(`${this.searchUrlValue}?${params.toString()}`, {
+      credentials: "same-origin",
+      headers: {
+        Accept: "application/json",
+        "X-Requested-With": "XMLHttpRequest"
+      }
+    }).then((res) => {
+      if (!res.ok)
+        throw new Error(`search_navigable ${res.status}`);
+      return res.json();
+    }).then((data) => {
+      this.renderResults(data.groups || []);
+    }).catch(() => {
+      this.renderResults([]);
     });
   }
-  loadResources() {
-    if (!this.hasResourceTypeTarget || !this.resourcesUrlValue)
+  renderResults(groups) {
+    if (!this.hasResultsPanelTarget)
       return;
-    const type = this.resourceTypeTarget.value;
-    const url = `${this.resourcesUrlValue}?resource_type=${encodeURIComponent(type)}&kubik_navigable_scope=published`;
-    fetch(url, { headers: { Accept: "application/json" } }).then((res) => res.json()).then((rows) => {
-      this.resourceTarget.innerHTML = '<option value=""></option>';
-      rows.forEach((row) => {
-        const option2 = document.createElement("option");
-        option2.value = String(row.id);
-        option2.textContent = row.title;
-        this.resourceTarget.appendChild(option2);
+    this.flatResults = [];
+    this.activeIndex = -1;
+    const html = [];
+    groups.forEach((group) => {
+      var _a2;
+      if (!((_a2 = group.results) == null ? void 0 : _a2.length))
+        return;
+      html.push(`<div class="kubik-navigable-link__group" role="group" aria-label="${this.escape(group.label)}">`);
+      html.push(`<div class="kubik-navigable-link__group-label">${this.escape(group.label)}</div>`);
+      group.results.forEach((result) => {
+        this.flatResults.push(result);
+        html.push(
+          `<button type="button" class="kubik-navigable-link__option" data-result-id="${this.escapeAttr(result.id)}" role="option"><span class="kubik-navigable-link__option-label">${this.escape(result.label)}</span>` + (result.subtitle ? `<span class="kubik-navigable-link__option-sub">${this.escape(result.subtitle)}</span>` : "") + `</button>`
+        );
       });
+      html.push("</div>");
+    });
+    this.resultsPanelTarget.innerHTML = html.join("");
+    this.openResultsPanel();
+  }
+  highlightActive() {
+    this.resultsPanelTarget.querySelectorAll(".kubik-navigable-link__option").forEach((el, index2) => {
+      el.classList.toggle("kubik-navigable-link__option--active", index2 === this.activeIndex);
     });
   }
-  loadLocations() {
-    if (!this.hasLocationTarget || !this.hasResourceTarget)
-      return;
-    const type = this.resourceTypeTarget.value;
-    const id = this.resourceTarget.value;
-    const url = `${this.locationsUrlValue}?resource_type=${encodeURIComponent(type)}&resource_id=${encodeURIComponent(id)}`;
-    fetch(url, { headers: { Accept: "application/json" } }).then((res) => res.json()).then((rows) => {
-      this.locationTarget.innerHTML = '<option value="">Canonical</option>';
-      rows.forEach((row) => {
-        const option2 = document.createElement("option");
-        option2.value = String(row.id);
-        option2.textContent = `${row.tree}: ${row.title} (${row.uri})${row.canonical ? " \u2014 canonical" : ""}`;
-        this.locationTarget.appendChild(option2);
-      });
-      if (rows.length === 1)
-        this.locationTarget.value = String(rows[0].id);
-      this.syncHidden();
-    });
+  openResultsPanel() {
+    this.resultsPanelTarget.hidden = false;
+  }
+  closeResultsPanel(event) {
+    if (event) {
+      const target = event.target;
+      if (this.element.contains(target)) {
+        if (this.hasResultsPanelTarget && this.resultsPanelTarget.contains(target))
+          return;
+        if (this.hasQueryTarget && (this.queryTarget === target || this.queryTarget.contains(target)))
+          return;
+      }
+    }
+    if (this.hasResultsPanelTarget) {
+      this.resultsPanelTarget.hidden = true;
+    }
+  }
+  showSummary() {
+    if (this.hasSummaryTarget)
+      this.summaryTarget.hidden = false;
+    if (this.hasEditorTarget)
+      this.editorTarget.hidden = true;
+    if (this.hasSummaryTextTarget) {
+      this.summaryTextTarget.textContent = this.buildSummaryText();
+    }
+  }
+  buildSummaryText() {
+    const cur = this.currentValue;
+    if (!cur)
+      return "No link";
+    if (cur.kind === "url")
+      return `URL \xB7 ${cur.href || "\u2014"}`;
+    const href = this.activeHrefValue() || cur.resolved_href || "\u2014";
+    if (this.selectedLabelValue)
+      return `System \xB7 ${this.selectedLabelValue} \u2192 ${href}`;
+    return `System \xB7 ${href}`;
+  }
+  showEditor() {
+    if (this.hasSummaryTarget)
+      this.summaryTarget.hidden = true;
+    if (this.hasEditorTarget)
+      this.editorTarget.hidden = false;
+  }
+  isManualMode() {
+    return this.hasModeTarget && this.modeTarget.value === "manual";
+  }
+  get currentValue() {
+    if (!this.hasValueTarget || !this.valueTarget.value)
+      return null;
+    try {
+      return JSON.parse(this.valueTarget.value);
+    } catch {
+      return null;
+    }
+  }
+  escape(text) {
+    return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+  }
+  escapeAttr(text) {
+    return text.replace(/"/g, "&quot;");
+  }
+  get hasValue() {
+    return this.hasValueTarget && this.valueTarget.value.trim() !== "";
   }
 }
-kubik_navigable_picker_controller_default.targets = ["kind", "item", "resourceType", "resource", "location", "value"];
-kubik_navigable_picker_controller_default.values = {
-  resourcesUrl: String,
-  itemsUrl: String,
-  locationsUrl: String
+kubik_navigable_link_controller_default.targets = [
+  "mode",
+  "filter",
+  "query",
+  "resultsPanel",
+  "hrefManual",
+  "hrefSystem",
+  "value",
+  "summary",
+  "summaryText",
+  "editor",
+  "manualUrl",
+  "text",
+  "linkTarget",
+  "linkRel",
+  "systemUrlRow",
+  "urlEdit",
+  "urlCancel",
+  "urlApprove"
+];
+kubik_navigable_link_controller_default.values = {
+  searchUrl: String,
+  filterOptions: { type: Array, default: [] },
+  editing: { type: Boolean, default: false },
+  selectedLabel: String
 };
-export { drag_controller_default as DragController, item_setup_controller_default as ItemSetupController, kubik_navigable_picker_controller_default as KubikNavigablePickerController, navigation_selector_controller_default as NavigationSelectorController, resource_setup_controller_default as ResourceSetupController };
+export { drag_controller_default as DragController, item_setup_controller_default as ItemSetupController, kubik_navigable_link_controller_default as KubikNavigableLinkController, navigation_selector_controller_default as NavigationSelectorController, resource_setup_controller_default as ResourceSetupController };

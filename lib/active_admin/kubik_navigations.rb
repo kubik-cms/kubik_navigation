@@ -76,6 +76,8 @@ ActiveAdmin.register Kubik::NavigationItem do
     }
   end
 
+  collection_action :search_navigable, method: :get
+
   member_action :reorder, method: :patch do
     resource = Kubik::NavigationItem.find(params[:node_id])
     resource.parent = Kubik::NavigationItem.find(params[:parent_id])
@@ -85,6 +87,24 @@ ActiveAdmin.register Kubik::NavigationItem do
   end
 
   controller do
+    def search_navigable
+      authorize_navigable_search!
+      scope = params[:kubik_navigable_scope].presence&.to_sym || :published
+      payload = Kubik::NavigableSearch.search(
+        q: params[:q],
+        filter: params[:filter].presence || "all",
+        recent: params[:recent],
+        scope: scope,
+      )
+      render json: payload
+    end
+
+    def authorize_access!
+      return if action_name == "search_navigable"
+
+      super
+    end
+
     def index
       @page_title = "Navigations"
       @collection = scoped_collection
@@ -134,6 +154,20 @@ ActiveAdmin.register Kubik::NavigationItem do
       else
         render "admin/kubik/navigation_items/edit", layout: "active_admin"
       end
+    end
+
+    private
+
+    def authorize_navigable_search!
+      return if current_admin_user.admin?
+
+      Kubik::NavigableResources.instance.select_collection.each do |model|
+        klass = model.class_name.safe_constantize
+        next unless klass
+        return if authorized?(:manage, klass) || authorized?(:read, klass)
+      end
+
+      authorize! :read, Kubik::NavigationItem
     end
   end
 end

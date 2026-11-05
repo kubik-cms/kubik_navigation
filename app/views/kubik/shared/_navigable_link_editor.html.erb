@@ -1,0 +1,159 @@
+<%# locals: field_name, current, summary_text, ui_mode, include_text_target, target_options, rel_options, filter_options_json, search_url, link_status, field_hint, widget_sync (optional) %>
+<% widget_sync = local_assigns.fetch(:widget_sync, false) %>
+<% start_in_editor = current.blank? %>
+<% manual_mode = ui_mode == "manual" %>
+<div class="kubik-navigable-link"
+     data-controller="kubik-navigable-link"
+     data-kubik-navigable-link-search-url-value="<%= search_url %>"
+     data-kubik-navigable-link-filter-options-value="<%= ERB::Util.html_escape(filter_options_json) %>"
+     data-kubik-navigable-link-editing-value="<%= start_in_editor ? 'true' : 'false' %>">
+
+  <div class="kubik-navigable-link__summary" data-kubik-navigable-link-target="summary" <%= "hidden" if start_in_editor %>>
+    <span class="kubik-navigable-link__summary-text" data-kubik-navigable-link-target="summaryText"><%= summary_text %></span>
+    <button type="button" class="button kubik-navigable-link__edit" data-action="kubik-navigable-link#editLink">Edit</button>
+  </div>
+
+  <div class="kubik-navigable-link__editor" data-kubik-navigable-link-target="editor" <%= "hidden" unless start_in_editor %>>
+    <% if include_text_target %>
+      <div class="kubik-navigable-link__metadata kubik-wysiwyg-link-metadata">
+        <div class="input">
+          <label class="label">Link text</label>
+          <input type="text"
+                 class="input"
+                 value="<%= current[:text] %>"
+                 data-kubik-navigable-link-target="text"
+                 data-action="input->kubik-navigable-link#syncHidden" />
+        </div>
+        <div class="input select">
+          <label class="label">Target</label>
+          <%= select_tag nil,
+                         options_for_select(target_options, current[:target]),
+                         data: {
+                           action: "change->kubik-navigable-link#syncHidden",
+                           kubik_navigable_link_target: "linkTarget",
+                         } %>
+        </div>
+        <div class="input select">
+          <label class="label">Rel</label>
+          <%= select_tag nil,
+                         options_for_select(rel_options, current[:rel]),
+                         data: {
+                           action: "change->kubik-navigable-link#syncHidden",
+                           kubik_navigable_link_target: "linkRel",
+                         } %>
+        </div>
+      </div>
+    <% end %>
+
+    <div class="kubik-navigable-link__primary-row">
+      <div class="input select kubik-navigable-link__mode">
+        <label class="label">Link to</label>
+        <%= select_tag nil,
+                       options_for_select([["System", "system"], ["URL", "manual"]], ui_mode),
+                       data: {
+                         action: "change->kubik-navigable-link#modeChange",
+                         kubik_navigable_link_target: "mode",
+                       } %>
+      </div>
+
+      <div class="input kubik-navigable-link__query-wrap kubik-navigable-link__system-control <%= "kubik-navigable-link__system-control--hidden" if manual_mode %>">
+        <label class="label">Destination</label>
+        <input type="text"
+               class="input"
+               placeholder="Search pages and navigation…"
+               autocomplete="off"
+               <%= "disabled" if manual_mode %>
+               data-kubik-navigable-link-target="query"
+               data-action="focus->kubik-navigable-link#queryFocus input->kubik-navigable-link#queryInput keydown->kubik-navigable-link#queryKeydown click->kubik-navigable-link#queryFocus" />
+        <div class="kubik-navigable-link__results"
+             hidden
+             data-kubik-navigable-link-target="resultsPanel"
+             data-action="click->kubik-navigable-link#resultClick"></div>
+      </div>
+
+      <div class="input select kubik-navigable-link__filter kubik-navigable-link__system-control <%= "kubik-navigable-link__system-control--hidden" if manual_mode %>">
+        <label class="label">Filter</label>
+        <%= select_tag nil,
+                       options_for_select(
+                         JSON.parse(filter_options_json).map { |o| [o["label"], o["key"]] },
+                         "all",
+                       ),
+                       disabled: manual_mode,
+                       data: {
+                         action: "change->kubik-navigable-link#filterChange",
+                         kubik_navigable_link_target: "filter",
+                       } %>
+      </div>
+
+      <div class="input kubik-navigable-link__manual-url <%= "kubik-navigable-link__manual-url--hidden" unless manual_mode %>"
+           data-kubik-navigable-link-target="manualUrl">
+        <label class="label">URL</label>
+        <input type="text"
+               class="input kubik-navigable-link__href"
+               placeholder="https://example.com or /path"
+               value="<%= current[:href] if manual_mode %>"
+               <%= "disabled" unless manual_mode %>
+               data-kubik-navigable-link-target="hrefManual"
+               data-action="input->kubik-navigable-link#hrefInput blur->kubik-navigable-link#manualHrefBlur" />
+      </div>
+    </div>
+
+    <div class="kubik-navigable-link__system-url-row <%= "kubik-navigable-link__system-url-row--hidden" if manual_mode %>"
+         data-kubik-navigable-link-target="systemUrlRow">
+      <div class="input kubik-navigable-link__href-wrap">
+        <label class="label">URL</label>
+        <input type="text"
+               class="input kubik-navigable-link__href kubik-navigable-link__href--locked"
+               placeholder="Resolved from destination"
+               value="<%= current[:resolved_href] || current[:href] unless manual_mode %>"
+               readonly
+               tabindex="-1"
+               data-kubik-navigable-link-target="hrefSystem"
+               data-action="input->kubik-navigable-link#hrefInput" />
+      </div>
+      <div class="kubik-navigable-link__url-actions">
+        <button type="button"
+                class="kubik-navigable-link__icon-btn"
+                title="Edit URL"
+                aria-label="Edit URL"
+                data-kubik-navigable-link-target="urlEdit"
+                data-action="kubik-navigable-link#startUrlEdit">
+          <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+        </button>
+        <button type="button"
+                class="kubik-navigable-link__icon-btn"
+                title="Cancel"
+                aria-label="Cancel URL edit"
+                hidden
+                data-kubik-navigable-link-target="urlCancel"
+                data-action="kubik-navigable-link#cancelUrlEdit">
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </button>
+        <button type="button"
+                class="kubik-navigable-link__icon-btn kubik-navigable-link__icon-btn--approve"
+                title="Approve"
+                aria-label="Approve URL"
+                hidden
+                data-kubik-navigable-link-target="urlApprove"
+                data-action="kubik-navigable-link#approveUrlEdit">
+          <span class="material-symbols-outlined" aria-hidden="true">check</span>
+        </button>
+      </div>
+    </div>
+
+    <% if link_status == :stale %>
+      <p class="inline-hints inline-hints--warning">Destination could not be resolved; using last saved URL.</p>
+    <% elsif link_status == :broken %>
+      <p class="inline-hints inline-hints--warning">Link destination is missing or broken.</p>
+    <% end %>
+  </div>
+
+  <input type="hidden"
+         name="<%= field_name %>"
+         value="<%= current.to_json %>"
+         data-kubik-navigable-link-target="value"
+         <%= "data-action=\"input->kubik-widget#updateField\"" if widget_sync %> />
+  <% if field_hint.present? %>
+    <p class="inline-hints"><%= field_hint %></p>
+  <% end %>
+</div>
