@@ -14,6 +14,7 @@ export default defineConfig({
       formats: ['es', 'umd']
     },
     rollupOptions: {
+      external: ['@hotwired/stimulus'],
       output: {
         dir: 'dist',
       },

@@ -30,6 +30,7 @@ export default class extends Controller {
     "editor",
     "manualUrl",
     "text",
+    "linkStyle",
     "linkTarget",
     "linkRel",
     "systemUrlRow",
@@ -81,6 +82,8 @@ export default class extends Controller {
   declare linkTargetTarget: HTMLSelectElement
   declare hasLinkRelTarget: boolean
   declare linkRelTarget: HTMLSelectElement
+  declare hasLinkStyleTarget: boolean
+  declare linkStyleTarget: HTMLSelectElement
   declare searchUrlValue: string
   declare filterOptionsValue: { key: string; label: string }[]
   declare editingValue: boolean
@@ -117,11 +120,16 @@ export default class extends Controller {
       delete this.selectedRef.text
       delete this.selectedRef.target
       delete this.selectedRef.rel
+      delete this.selectedRef.style
       delete this.selectedRef.resolved_href
       delete this.selectedRef.resolved_at
       const href = String(cur.resolved_href || "")
       if (this.hasHrefSystemTarget && href) this.hrefSystemTarget.value = href
     }
+    if (this.hasTextTarget && cur.text != null) this.textTarget.value = String(cur.text)
+    if (this.hasLinkTargetTarget && cur.target != null) this.linkTargetTarget.value = String(cur.target)
+    if (this.hasLinkRelTarget && cur.rel != null) this.linkRelTarget.value = String(cur.rel)
+    if (this.hasLinkStyleTarget) this.linkStyleTarget.value = cur.style != null ? String(cur.style) : ""
   }
 
   modeChange() {
@@ -309,6 +317,9 @@ export default class extends Controller {
     }
     if (this.hasLinkRelTarget && this.linkRelTarget.value.trim() !== "") {
       payload.rel = this.linkRelTarget.value.trim()
+    }
+    if (this.hasLinkStyleTarget && this.linkStyleTarget.value.trim() !== "") {
+      payload.style = this.linkStyleTarget.value.trim()
     }
 
     const href = this.activeHrefValue()

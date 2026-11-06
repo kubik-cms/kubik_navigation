@@ -1,5 +1,11 @@
 ## [Unreleased]
 
+### Changed
+
+- Navigable link editor partial: collapsible summary and style metadata.
+
+## [0.1.9] - 2026-11-06
+
 ### Added
 
 - `Kubik::NavigableSearch` for grouped navigable picker search (resources + navigation items, recent mode).
@@ -15,7 +21,7 @@
 
 ### Package
 
-- Bump `@kubik-cms/navigation` patch version, `npm run build` in `package/`, then `bin/kubik-gems sync --link-js` in host apps.
+- Bump `@kubik-cms/navigation` to **0.1.9**, `npm run build` in `package/`, then `bin/kubik-gems sync --link-js` in host apps.
 
 ### Ruby gem
 

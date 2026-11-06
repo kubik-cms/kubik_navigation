@@ -1,17 +1,29 @@
-<%# locals: field_name, current, summary_text, ui_mode, include_text_target, target_options, rel_options, filter_options_json, search_url, link_status, field_hint, widget_sync (optional) %>
+<%# locals: field_name, current, summary_text, ui_mode, include_text_target, style_option_pairs, target_options, rel_options, filter_options_json, search_url, link_status, field_hint, widget_sync (optional) %>
 <% widget_sync = local_assigns.fetch(:widget_sync, false) %>
-<% start_in_editor = current.blank? %>
+<% hide_summary = local_assigns.fetch(:hide_summary, false) %>
+<% style_option_pairs = local_assigns.fetch(:style_option_pairs, ReadingSchools::KubikLinkStyleOptions.default_pairs) %>
+<% force_editor = local_assigns.fetch(:force_editor, false) %>
+<% destination_label = local_assigns.fetch(:destination_label, "") %>
+<% destination_filter = local_assigns.fetch(:destination_filter, "all") %>
+<% start_in_editor = hide_summary || force_editor || current.blank? %>
 <% manual_mode = ui_mode == "manual" %>
-<div class="kubik-navigable-link"
+<div class="kubik-navigable-link<%= " kubik-navigable-link--expanded" if !hide_summary && start_in_editor %>"
      data-controller="kubik-navigable-link"
      data-kubik-navigable-link-search-url-value="<%= search_url %>"
      data-kubik-navigable-link-filter-options-value="<%= ERB::Util.html_escape(filter_options_json) %>"
      data-kubik-navigable-link-editing-value="<%= start_in_editor ? 'true' : 'false' %>">
 
-  <div class="kubik-navigable-link__summary" data-kubik-navigable-link-target="summary" <%= "hidden" if start_in_editor %>>
-    <span class="kubik-navigable-link__summary-text" data-kubik-navigable-link-target="summaryText"><%= summary_text %></span>
-    <button type="button" class="button kubik-navigable-link__edit" data-action="kubik-navigable-link#editLink">Edit</button>
-  </div>
+  <% unless hide_summary %>
+    <div class="kubik-navigable-link__summary kubik-navigable-link__summary--collapsible"
+         data-kubik-navigable-link-target="summary">
+      <button type="button"
+              class="kubik-navigable-link__toggle material-symbols-outlined kubik-repeater-expand-action"
+              aria-expanded="<%= start_in_editor ? "true" : "false" %>"
+              aria-label="Show or hide link fields"
+              data-action="click->kubik-navigable-link#toggleEditor">expand_more</button>
+      <span class="kubik-navigable-link__summary-text" data-kubik-navigable-link-target="summaryText"><%= summary_text %></span>
+    </div>
+  <% end %>
 
   <div class="kubik-navigable-link__editor" data-kubik-navigable-link-target="editor" <%= "hidden" unless start_in_editor %>>
     <% if include_text_target %>
@@ -24,7 +36,16 @@
                  data-kubik-navigable-link-target="text"
                  data-action="input->kubik-navigable-link#syncHidden" />
         </div>
-        <div class="input select">
+        <div class="input select kubik-wysiwyg-link-metadata__style">
+          <label class="label">Style</label>
+          <%= select_tag nil,
+                         options_for_select(style_option_pairs, current[:style]),
+                         data: {
+                           action: "change->kubik-navigable-link#syncHidden",
+                           kubik_navigable_link_target: "linkStyle",
+                         } %>
+        </div>
+        <div class="input select kubik-wysiwyg-link-metadata__target">
           <label class="label">Target</label>
           <%= select_tag nil,
                          options_for_select(target_options, current[:target]),
@@ -33,7 +54,7 @@
                            kubik_navigable_link_target: "linkTarget",
                          } %>
         </div>
-        <div class="input select">
+        <div class="input select kubik-wysiwyg-link-metadata__rel">
           <label class="label">Rel</label>
           <%= select_tag nil,
                          options_for_select(rel_options, current[:rel]),
@@ -50,6 +71,7 @@
         <label class="label">Link to</label>
         <%= select_tag nil,
                        options_for_select([["System", "system"], ["URL", "manual"]], ui_mode),
+                       class: "input",
                        data: {
                          action: "change->kubik-navigable-link#modeChange",
                          kubik_navigable_link_target: "mode",
@@ -62,6 +84,7 @@
                class="input"
                placeholder="Search pages and navigation…"
                autocomplete="off"
+               value="<%= destination_label unless manual_mode %>"
                <%= "disabled" if manual_mode %>
                data-kubik-navigable-link-target="query"
                data-action="focus->kubik-navigable-link#queryFocus input->kubik-navigable-link#queryInput keydown->kubik-navigable-link#queryKeydown click->kubik-navigable-link#queryFocus" />
@@ -76,8 +99,9 @@
         <%= select_tag nil,
                        options_for_select(
                          JSON.parse(filter_options_json).map { |o| [o["label"], o["key"]] },
-                         "all",
+                         destination_filter,
                        ),
+                       class: "input",
                        disabled: manual_mode,
                        data: {
                          action: "change->kubik-navigable-link#filterChange",
