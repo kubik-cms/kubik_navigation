@@ -1,7 +1,13 @@
 <%# locals: field_name, current, summary_text, ui_mode, include_text_target, style_option_pairs, target_options, rel_options, filter_options_json, search_url, link_status, field_hint, widget_sync (optional) %>
 <% widget_sync = local_assigns.fetch(:widget_sync, false) %>
 <% hide_summary = local_assigns.fetch(:hide_summary, false) %>
-<% style_option_pairs = local_assigns.fetch(:style_option_pairs, ReadingSchools::KubikLinkStyleOptions.default_pairs) %>
+<% style_option_pairs = local_assigns.fetch(:style_option_pairs) {
+     if defined?(KubikWysiwyg::LinkStyle)
+       KubikWysiwyg::LinkStyle.default_pairs
+     else
+       [["Default", ""]]
+     end
+   } %>
 <% force_editor = local_assigns.fetch(:force_editor, false) %>
 <% destination_label = local_assigns.fetch(:destination_label, "") %>
 <% destination_filter = local_assigns.fetch(:destination_filter, "all") %>

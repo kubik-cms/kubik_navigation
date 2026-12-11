@@ -37,6 +37,15 @@ class KubikNavigableInput < Formtastic::Inputs::StringInput
       link_status: nil,
       field_hint: nil,
       widget_sync: false,
+      style_option_pairs: navigable_style_option_pairs,
     }
+  end
+
+  def navigable_style_option_pairs
+    return KubikWysiwyg::LinkStyle.default_pairs if defined?(KubikWysiwyg::LinkStyle)
+
+    [["Default", ""]]
+  rescue StandardError
+    [["Default", ""]]
   end
 end
