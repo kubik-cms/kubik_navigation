@@ -4,6 +4,21 @@
 
 - Navigable link editor partial: collapsible summary and style metadata.
 
+## [0.1.10] - 2026-12-12
+
+### Added
+
+- `Kubik::NavigationItem#uri_segment_slugs` and transparent root menus: named root tree slugs are omitted from public URIs.
+- `Kubik::NavigationItem.rebuild_uri_tree!` and `kubik_navigation:rebuild_uris` to refresh stored `uri` after rule or data fixes.
+
+### Changed
+
+- `computed_uri` uses `uri_segment_slugs` (paths start at first-level children; nested `node` segments unchanged).
+
+### Host apps
+
+- Deploy gem, then run `bin/rails kubik_navigation:rebuild_uris` on each environment.
+
 ## [0.1.9] - 2026-11-06
 
 ### Added
