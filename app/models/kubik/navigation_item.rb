@@ -85,6 +85,13 @@ module Kubik
       listings.where(uri: uri_candidates(path)).order(:id).first
     end
 
+    # Recompute stored `uri` for every menu tree (e.g. after URI segment rules change).
+    def self.rebuild_uri_tree!
+      return 0 unless table_exists?
+
+      roots.count.tap { roots.find_each { |root| root.send(:update_uri_tree) } }
+    end
+
     def self.for_resource(record)
       for_resource_id(record.class.name, record.id)
     end
@@ -260,10 +267,21 @@ module Kubik
     end
 
     def computed_uri
-      slugs = path.map(&:slug).delete_if(&:blank?)
+      slugs = uri_segment_slugs
       return "" if slugs.empty?
 
       "/#{slugs.join('/')}"
+    end
+
+    # Slugs that form this item's public URI. Named root menus (footer, main nav, etc.) are
+    # organizational only — routable paths start at their children; headers/nodes below still apply.
+    def uri_segment_slugs
+      chain = path
+      slugs = chain.filter_map { |node| node.slug.presence }
+      return [] if slugs.empty?
+
+      slugs = slugs.drop(1) if chain.first&.ancestry.nil?
+      slugs
     end
 
     def path_param_keys_text

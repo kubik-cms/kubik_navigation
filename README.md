@@ -77,6 +77,8 @@ item.url
 
 Cache key should include `Kubik::NavigationItem.cache_version`.
 
+**URI shape:** Each named root menu (e.g. “Main navigation”, “Footer primary”) is an organizational container only. Its slug is **not** part of public paths — routable URIs start at first-level children (`/about`, `/news`). Deeper `node` segments still prefix their descendants (`/section/leaf`). After changing URI rules or fixing legacy data, run `bin/rails kubik_navigation:rebuild_uris`.
+
 ### Admin pickers / WYSIWYG
 
 ```erb

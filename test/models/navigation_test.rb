@@ -26,6 +26,47 @@ class NavigationTest < ActiveSupport::TestCase
     assert_equal "/about", parent.reload.uri
   end
 
+  test "root menu slug is omitted from descendant URIs" do
+    root = Kubik::NavigationItem.create!(title: "Footer primary", slug: "footer-primary")
+    child = Kubik::NavigationItem.create!(
+      title: "About",
+      slug: "about",
+      item_type: "node",
+      parent: root
+    )
+    section = Kubik::NavigationItem.create!(
+      title: "Section",
+      slug: "section-prefix",
+      item_type: "node",
+      parent: root
+    )
+    leaf = Kubik::NavigationItem.create!(
+      title: "Nested",
+      slug: "leaf-only",
+      item_type: "node",
+      parent: section
+    )
+
+    assert_equal "", root.reload.uri
+    assert_equal "/about", child.reload.uri
+    assert_equal "/section-prefix/leaf-only", leaf.reload.uri
+  end
+
+  test "rebuild_uri_tree refreshes stored uris" do
+    root = Kubik::NavigationItem.create!(title: "Footer primary", slug: "footer-primary")
+    child = Kubik::NavigationItem.create!(
+      title: "About",
+      slug: "about",
+      item_type: "node",
+      parent: root
+    )
+    child.update_column(:uri, "/footer-primary/about")
+
+    Kubik::NavigationItem.rebuild_uri_tree!
+
+    assert_equal "/about", child.reload.uri
+  end
+
   test "listing nested_routes matches leftover segment as show" do
     root = create_root
     listing = Kubik::NavigationItem.create!(
